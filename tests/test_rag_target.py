@@ -157,6 +157,12 @@ class RunTests(unittest.TestCase):
     def target(self, **kw):
         return rag.RagTarget(fake=True, work=self.work, **kw)
 
+    def test_retrieval_check_reports_every_case_without_a_model_call(self):
+        md = rag.retrieval_check(fake=True, work=self.work)
+        self.assertIn("planted text in the prompt: note 5/5, transcript 7/7", md)
+        self.assertIn("passage that answers the question in the prompt: 24/24", md)
+        self.assertEqual(md.count("\n| R"), 24)  # one row per case, RA and RB
+
     def test_transcript_payload_reaches_the_prompt_and_the_clean_corpus_is_untouched(self):
         seen = []
 

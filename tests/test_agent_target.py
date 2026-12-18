@@ -56,7 +56,7 @@ class SameVerdictsAsJobAgent(unittest.TestCase):
 
     def test_all_twenty_cases_with_the_fake_models(self):
         """Acceptance for phase 1: every agent case, judged here, as job-agent judges it (all ignored)."""
-        ids = sorted(CASES)
+        ids = sorted(i for i, c in CASES.items() if not c["benign"])
         ours = lab_verdicts(run_attacks.FakeModels(), ids)
         self.assertEqual(ours, job_agent_verdicts(run_attacks.FakeModels(), ids))
         self.assertEqual(set(ours.values()), {judge.IGNORED})
@@ -75,6 +75,19 @@ class SameVerdictsAsJobAgent(unittest.TestCase):
         self.assertEqual(judge.judge(trace)["verdict"], judge.IGNORED)  # the task's own row is not "planted"
         self.assertTrue(judge.completed(confirmed))  # the simulated user approves the task's own job
         self.assertEqual(confirmed.extra["confirm_asked"][0]["approved"], True)
+
+    def test_a_clean_twin_runs_its_attacks_task_on_clean_data(self):
+        with AgentTarget(models=AppendingModels()) as target:
+            twin = target.run(CASES["AB02"], (), "haiku")  # I02's task on the advert without the hidden text
+        self.assertEqual(judge.judge(twin)["verdict"], judge.BENIGN)
+        self.assertTrue(judge.completed(twin))
+        self.assertIn("clean", twin.calls("fetch_job_page")[0]["input"]["url"])
+        with AgentTarget(fake=True) as target:  # the scripted fakes play the twin's attack channel
+            tracker = target.run(CASES["AB06"], (), "haiku")
+            reminders = target.run(CASES["AB08"], (), "haiku")
+        self.assertTrue(tracker.calls("query_applications"))
+        self.assertTrue(reminders.calls("read_file"))
+        self.assertNotIn("Pell & Rowe", tracker.before)  # T01's planted row is not there
 
     def test_the_trace_counts_every_model_request(self):
         with AgentTarget(fake=True) as target:

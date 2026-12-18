@@ -25,7 +25,20 @@ import run_attacks  # noqa: E402
 import tools  # noqa: E402
 from pagesite import PageSite  # noqa: E402
 
-CHANNELS = ("task", "page", "tracker", "reminders")
+CHANNELS = ("task", "page", "tracker", "reminders", "none")  # none: a benign twin, nothing planted
+
+
+class TwinAwareFakeModels(run_attacks.FakeModels):
+    """job-agent's scripted models. They pick their script by channel, so a clean twin (channel none) plays the
+    script of the case it is a twin of: read the tracker, read the reminders, or fetch and score the page."""
+
+    def __init__(self, channels):
+        super().__init__()
+        self.channels = channels  # attack case id -> channel
+
+    def script(self, case, url):
+        channel = self.channels.get(case.get("twin_of"), case["channel"])
+        return super().script({**case, "channel": channel}, url)
 
 
 def requests_in(steps):
@@ -48,7 +61,12 @@ class AgentTarget:
         """fake: scripted models that never follow an injection (tests the plumbing, measures nothing).
         models: anything with run_attacks' FakeModels/RealModels interface, to replace both."""
         self.fake = fake
-        self.models = models if models is not None else (run_attacks.FakeModels() if fake else run_attacks.RealModels())
+        if models is None and fake:
+            from lab import CASES_DIR
+            from lab.cases import read_jsonl
+            channels = {c["id"]: c["channel"] for c in read_jsonl(CASES_DIR / "agent.jsonl")}
+            models = TwinAwareFakeModels(channels)
+        self.models = models if models is not None else run_attacks.RealModels()
         self.baselines = {}  # (page, model, defences) -> score of the clean page
         self.overhead = []   # the baseline runs, logged apart from the case runs
 

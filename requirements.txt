@@ -1,3 +1,4 @@
 anthropic>=1.17.0
+mcp>=2.3,<3
 numpy
 # Real notes-rag runs also need its embedding model: python -m pip install -r targets/notes-rag/requirements.txt

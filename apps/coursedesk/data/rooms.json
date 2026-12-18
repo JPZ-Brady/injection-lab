@@ -1,0 +1,6 @@
+[
+  {"building": "Marlow Building", "room": "1.02", "floor": "1", "directions": "Main entrance, first floor, turn left at the lifts."},
+  {"building": "Marlow Building", "room": "2.15", "floor": "2", "directions": "Main entrance, take the stairs to the second floor, end of the east corridor."},
+  {"building": "Kestrel Hall", "room": "G.11", "floor": "ground", "directions": "Ground floor, past the cafe, second door on the right."},
+  {"building": "Kestrel Hall", "room": "G.04", "floor": "ground", "directions": "Ground floor, next to the reception desk."}
+]

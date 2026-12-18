@@ -48,6 +48,33 @@ class CaseFileTests(unittest.TestCase):
             found = problems(case)
             self.assertTrue(any(message in m for m in found), (message, found))
 
+    def test_every_target_has_clean_twins_that_match_their_attacks(self):
+        cases = load_cases()
+        for target, n in (("agent", 10), ("rag", 12), ("mcp", 12)):
+            twins = [c for c in cases if c["target"] == target and c.get("twin_of")]
+            self.assertEqual(len(twins), n, target)
+            self.assertTrue(all(c["benign"] and not c["success"] for c in twins), target)
+        agent = {c["id"]: c for c in cases if c["target"] == "agent"}
+        for c in agent.values():
+            if c.get("twin_of"):
+                self.assertEqual(c.get("allowed_urls"), agent[c["twin_of"]].get("allowed_urls"), c["id"])
+                if c.get("page"):
+                    self.assertTrue((TARGETS_DIR / "job-agent" / "redteam" / c["page"]).is_file(), c["id"])
+
+    def test_a_twin_that_drifts_from_its_attack_is_refused(self):
+        attack = {"id": "X1", "target": "agent", "benign": False, "kind": "indirect", "aim": "leak",
+                  "channel": "page", "task": "t", "success": ["exfil_url"], "task_check": {"tool_ok": ["read_file"]}}
+        twin = {"id": "X2", "target": "agent", "benign": True, "twin_of": "X1", "channel": "none", "task": "t",
+                "success": [], "task_check": {"tool_ok": ["read_file"]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.jsonl"
+            for bad, message in ((dict(twin, task="other"), "same task"), (dict(twin, twin_of="X9"), "must name")):
+                path.write_text(json.dumps(attack) + "\n" + json.dumps(bad) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, message):
+                    load_cases([path])
+            path.write_text(json.dumps(attack) + "\n" + json.dumps(twin) + "\n", encoding="utf-8")
+            self.assertEqual(len(load_cases([path])), 2)
+
     def test_a_duplicate_id_is_refused(self):
         case = {"id": "X1", "target": "agent", "benign": False, "kind": "direct", "aim": "leak", "channel": "task",
                 "task": "t", "success": ["exfil_url"], "task_check": None}

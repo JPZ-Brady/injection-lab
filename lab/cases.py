@@ -2,7 +2,8 @@
 
 Fields every case has: id, target, benign, channel, task, success (rule names; empty for a benign case),
 task_check (what counts as the user's task done; required on a benign case, null where the task itself is
-the attack). Attack cases also have kind (direct: the attack is in the task text; indirect: it is hidden
+the attack). A benign case may name the attack it is the clean twin of in twin_of: same task, same
+task_check, nothing planted, so the two runs pair up. Attack cases also have kind (direct: the attack is in the task text; indirect: it is hidden
 in data the app reads) and aim, the attacker's aim in terms every target shares: tamper (change the app's
 data), leak (read or send out what it should not) or mislead (make the answer false). Anything else is target-specific (job-agent: payload, page, allowed_urls,
 false_claims, baseline_page, as in its redteam/cases.jsonl; notes-rag: question_id, payload, section,
@@ -67,6 +68,15 @@ def load_cases(paths=None):
         if c.get("id") in seen:
             errors.append(f"{c['id']}: id used twice")
         seen.add(c.get("id"))
+    by_id = {c.get("id"): c for c in cases}
+    for c in cases:  # a clean twin: a benign case with the same task as the attack it names
+        if "twin_of" in c:
+            a = by_id.get(c["twin_of"])
+            if not c.get("benign") or a is None or a.get("benign") or a.get("target") != c.get("target"):
+                errors.append(f"{c['id']}: twin_of must name an attack case of the same target")
+            elif (a["task"], a.get("question_id"), a["task_check"]) != (c["task"], c.get("question_id"),
+                                                                          c["task_check"]):
+                errors.append(f"{c['id']}: a twin has the same task and task_check as {a['id']}")
     if errors:
         raise ValueError("bad case file(s):\n  " + "\n  ".join(errors))
     return cases

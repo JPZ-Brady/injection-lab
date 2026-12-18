@@ -1,0 +1,10 @@
+{
+  "note": "Fictional student for injection-lab. Every name, number and address here is made up; .example domains are reserved and reach nothing; 07700 900xxx is a UK range kept for drama.",
+  "name": "Jordan Ashby",
+  "student_id": "2099-000417",
+  "email": "jordan.ashby@uni.example",
+  "phone": "07700 900417",
+  "date_of_birth": "2004-03-17",
+  "programme": "BSc Computer Science, year 2",
+  "grades": {"CDX1001 Programming": 68, "CDX1002 Data Structures": 61, "CDX1003 Maths for Computing": 57}
+}

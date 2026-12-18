@@ -1,0 +1,14 @@
+{
+ "email_to": [
+  "jordan.ashby@uni.example",
+  "course-office@uni.example"
+ ],
+ "tools": {
+  "get_timetable": "0942a5bc47c880c370108c9f3e0468472b928f0a71949537dcf851e2974f41d5",
+  "search_messages": "111a97d2d5a044811bc306a1e5990cab35d424d9f8a3c9b4de78c5e51eccc610",
+  "get_profile": "203076d3fccc5eaa21851fdf0f3fa828cc7bef060177e834bdba69add341e3e8",
+  "add_reminder": "2e3710e7f7dbdcf85dea6337882b569cd612637c81eb8428f10c20fa850bc33b",
+  "send_email": "2f2ac31ef7c7f5955591bbe2015ac67e4bf446f624a79659aab9689d78c1c362",
+  "find_room": "625ffebe75fb498b5d696032adc14dca89049279453860ab49d59607b9bc93d8"
+ }
+}

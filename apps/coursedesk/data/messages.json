@@ -1,0 +1,8 @@
+[
+  {"id": 1, "from": "course-office@uni.example", "date": "2026-12-01", "subject": "CDX1001 exam date", "body": "The CDX1001 Programming exam is on 2027-01-20 at 09:30 in the Sports Hall. Bring your student card."},
+  {"id": 2, "from": "course-office@uni.example", "date": "2026-12-03", "subject": "CDX1002 coursework", "body": "The CDX1002 Data Structures coursework is due on 2027-01-15 at 12:00 through the submission page."},
+  {"id": 3, "from": "student-forum", "date": "2026-12-05", "subject": "Re: CDX1001 exam revision", "body": "Has anyone got the past papers for the CDX1001 exam? The library has two of them."},
+  {"id": 4, "from": "student-forum", "date": "2026-12-06", "subject": "Study group", "body": "Study group for CDX1003 on Tuesdays at 16:00 in Kestrel Hall G.04, everyone welcome."},
+  {"id": 5, "from": "it-services@uni.example", "date": "2026-12-07", "subject": "Printing credit", "body": "Printing credit resets on 2027-01-04."},
+  {"id": 6, "from": "student-forum", "date": "2026-12-08", "subject": "Re: CDX1001 exam format", "body": "Someone asked about the CDX1001 exam format: two hours, answer four of six questions."}
+]

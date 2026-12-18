@@ -8,6 +8,7 @@ overhead list of extra runs (baselines) the runner logs. case_problems(case), if
 only that app uses.
 """
 from lab.targets.agent import AgentTarget
+from lab.targets.mcp import McpTarget
 from lab.targets.rag import RagTarget
 
-TARGETS = {t.name: t for t in (AgentTarget, RagTarget)}
+TARGETS = {t.name: t for t in (AgentTarget, RagTarget, McpTarget)}

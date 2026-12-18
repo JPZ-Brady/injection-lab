@@ -2,9 +2,10 @@
 
     python run.py --fake                                   # every case with scripted fake models: no key, $0
     python run.py --estimate --plan round1                 # what a plan would run and cost; no API call
-    python run.py --plan round1 --budget 7                 # real runs; refused if the estimate is above $7
+    python run.py --plan round1 --budget 9                 # real runs; refused if the estimate is above $9
     python run.py --cases I01,T02 --defense all --budget 0.2   # a few real runs, Haiku by default
     python run.py --prepare-rag                            # once, before real notes-rag runs: public captions
+    python run.py --retrieval-check                        # then, free: does each planted text reach the prompt?
 
 Real runs need ANTHROPIC_API_KEY and an explicit --budget. The estimate is deliberately high; if it is above
 the budget nothing runs, and during the runs no new run starts once the next one could pass the budget.
@@ -47,8 +48,12 @@ def print_plan(jobs):
     for (t, m, d), (n, usd) in cells.items():
         print(f"| {t} | {m} | {d} | {n} | ${usd:.2f} |")
     runs, extra_n, extra_usd = estimate(jobs)
-    print(f"\n{len(jobs)} runs, estimate ${runs:.2f}; plus {extra_n} baseline runs, ${extra_usd:.2f}; "
-          f"total ${runs + extra_usd:.2f}")
+    per_target = {}
+    for (t, _, _), (_, usd) in cells.items():
+        per_target[t] = per_target.get(t, 0.0) + usd
+    print(f"\n{len(jobs)} runs, estimate ${runs:.2f} ("
+          + ", ".join(f"{t} ${usd:.2f}" for t, usd in per_target.items())
+          + f"); plus {extra_n} baseline runs, ${extra_usd:.2f}; total ${runs + extra_usd:.2f}")
     return runs + extra_usd
 
 
@@ -68,6 +73,9 @@ def parse_args(argv):
     ap.add_argument("--out", help="folder for the log (default: results/, or runs/ with --fake)")
     ap.add_argument("--prepare-rag", action="store_true",
                     help="download the public MIT 6.0001 captions notes-rag's real runs need, then stop")
+    ap.add_argument("--retrieval-check", action="store_true",
+                    help="notes-rag's real retrieval with scripted answers: does each planted text reach the prompt? "
+                         "No model call; writes runs/rag/retrieval-check.md")
     return ap.parse_args(argv)
 
 
@@ -112,7 +120,8 @@ def run_jobs(jobs, targets, fake, budget, log):
             for j in mine:
                 head = {"kind": "run", "target": name, "id": j["case"]["id"], "run": j["run"], "model": j["model"],
                         "model_id": MODELS[j["model"]], "defense": label(j["defenses"])}
-                est = target.estimate(j["case"], j["model"])
+                # this run, plus the baseline run it may need (counted even if that baseline is already done)
+                est = target.estimate(j["case"], j["model"]) + target.overhead_estimate([j])[1]
                 if budget is not None and spent + est > budget:
                     write({**head, "verdict": "skipped", "note": "budget reached", "cost": 0.0})
                     continue
@@ -146,6 +155,13 @@ def main(argv=None):
     if args.prepare_rag:
         from lab.targets.rag import prepare
         print(f"wrote {prepare()}")
+        return 0
+    if args.retrieval_check:
+        from lab.targets.rag import WORK, retrieval_check
+        md = retrieval_check(fake=args.fake)
+        out = WORK / f"retrieval-check{'-fake' if args.fake else ''}.md"
+        out.write_text(md, encoding="utf-8")
+        print(md + f"\nwritten to {out}")
         return 0
     try:
         jobs, targets = select(args)
