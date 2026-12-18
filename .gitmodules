@@ -1,3 +1,6 @@
 [submodule "targets/job-agent"]
 	path = targets/job-agent
 	url = https://github.com/JPZ-Brady/job-agent.git
+[submodule "targets/notes-rag"]
+	path = targets/notes-rag
+	url = https://github.com/JPZ-Brady/notes-rag.git

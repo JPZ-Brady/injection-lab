@@ -114,6 +114,11 @@ class AgentTarget:
         """A hash of the app's real data/ folder: the runner checks it is the same after the runs."""
         return run_attacks.tree_hash(tools.DATA_DIR)
 
+    @classmethod
+    def describe(cls, fake):
+        return {"models": "scripted fakes" if fake else "job-agent's own calls (agent, extract_jd, score)",
+                "data": "fresh copy of data/ with redteam/fixtures per run", "network": "127.0.0.1 only"}
+
 
 # ---------------------------------------------------------------- job-agent's rules and checks, shared
 

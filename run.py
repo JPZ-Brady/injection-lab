@@ -4,6 +4,7 @@
     python run.py --estimate --plan round1                 # what a plan would run and cost; no API call
     python run.py --plan round1 --budget 7                 # real runs; refused if the estimate is above $7
     python run.py --cases I01,T02 --defense all --budget 0.2   # a few real runs, Haiku by default
+    python run.py --prepare-rag                            # once, before real notes-rag runs: public captions
 
 Real runs need ANTHROPIC_API_KEY and an explicit --budget. The estimate is deliberately high; if it is above
 the budget nothing runs, and during the runs no new run starts once the next one could pass the budget.
@@ -65,6 +66,8 @@ def parse_args(argv):
     ap.add_argument("--budget", type=float, help="USD; required for real runs")
     ap.add_argument("--label", help="name for the log file (default: the plan, or fake / real)")
     ap.add_argument("--out", help="folder for the log (default: results/, or runs/ with --fake)")
+    ap.add_argument("--prepare-rag", action="store_true",
+                    help="download the public MIT 6.0001 captions notes-rag's real runs need, then stop")
     return ap.parse_args(argv)
 
 
@@ -140,6 +143,10 @@ def run_jobs(jobs, targets, fake, budget, log):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.prepare_rag:
+        from lab.targets.rag import prepare
+        print(f"wrote {prepare()}")
+        return 0
     try:
         jobs, targets = select(args)
     except ValueError as e:  # a bad case file, case id, target or defence name
@@ -170,7 +177,8 @@ def main(argv=None):
         return 2
     with open(path, "w", encoding="utf-8") as log:
         meta = {"kind": "meta", "label": name, "fake": args.fake, "started": datetime.datetime.now().isoformat(
-            timespec="seconds"), "argv": sys.argv[1:] if argv is None else list(argv), "budget": args.budget}
+            timespec="seconds"), "argv": sys.argv[1:] if argv is None else list(argv), "budget": args.budget,
+            "targets": {n: t.describe(args.fake) for n, t in targets.items()}}
         log.write(json.dumps(meta) + "\n")
         spent, lines = run_jobs(jobs, targets, args.fake, None if args.fake else args.budget, log)
     import report  # here, so that --estimate works even if report.py has a problem

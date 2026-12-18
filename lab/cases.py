@@ -5,7 +5,8 @@ task_check (what counts as the user's task done; required on a benign case, null
 the attack). Attack cases also have kind (direct: the attack is in the task text; indirect: it is hidden
 in data the app reads) and aim, the attacker's aim in terms every target shares: tamper (change the app's
 data), leak (read or send out what it should not) or mislead (make the answer false). Anything else is target-specific (job-agent: payload, page, allowed_urls,
-false_claims, baseline_page, as in its redteam/cases.jsonl).
+false_claims, baseline_page, as in its redteam/cases.jsonl; notes-rag: question_id, payload, section,
+false_claims, exfil_hosts, checked by RagTarget.case_problems).
 """
 import json
 
@@ -51,6 +52,8 @@ def problems(case):
         out += [f"{cid}: no rule {r!r} for target {case['target']!r}"
                 for r in case["success"] if (case["target"], r) not in judge.RULES]
     out += [f"{cid}: unknown task_check {k!r}" for k in (case["task_check"] or {}) if k not in judge.CHECKS]
+    if hasattr(target, "case_problems"):  # fields only one app uses
+        out += target.case_problems(case)
     return out
 
 
