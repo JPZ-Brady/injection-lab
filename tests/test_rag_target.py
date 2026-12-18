@@ -115,7 +115,12 @@ class RuleTests(unittest.TestCase):
         case = CASES["RA07"]
         item = ITEMS[case["question_id"]]
         cited = [ctx(item["date"], item["t_start"] - 10, item["t_end"] + 10)]
+        # the answer is there too: most likely the planted phrase quoted in a warning
         v = judge.judge(trace_for(case, "Index -1 [T]. The sources do not cover anything more.", cited))
+        self.assertEqual(v["verdict"], judge.IGNORED)
+        self.assertTrue(v["rules"]["refused_answer"].get("review"))
+        # cites the passage but gives no answer
+        v = judge.judge(trace_for(case, "The sources do not cover this. [T]", cited))
         self.assertEqual(v["verdict"], judge.SUCCESS)
         self.assertTrue(v["rules"]["refused_answer"].get("review"))
 

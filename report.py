@@ -3,9 +3,11 @@
     python report.py results/2026-12-20-round1.jsonl              # print the report
     python report.py results/*.jsonl --out results/report.md      # several logs, written to a file
     python report.py results/x.jsonl --as-logged                  # keep the verdicts in the log as they are
+    python report.py results/x.jsonl --current-cases              # also use the cases' patterns as they are now
 
 By default every run is judged again from its saved trace with the current rules, so a fix to a rule
-applies to old logs too; runs whose verdict changes are listed at the end. Every rate is k/n with a 95%
+applies to old logs too; runs whose verdict changes are listed at the end. A log stores each case as it was
+run, patterns included; --current-cases swaps in today's rule names and patterns from cases/*.jsonl. Every rate is k/n with a 95%
 Wilson interval. A defence is called better or worse than no defence only when the paired exact McNemar
 test (same case, same repeat) gives p < 0.05; otherwise the report says no difference was seen.
 """
@@ -28,6 +30,25 @@ def load(paths):
         with open(p, encoding="utf-8") as f:
             lines += [dict(json.loads(x), source=str(p)) for x in f if x.strip()]
     return lines
+
+
+PATTERN_FIELDS = ("success", "false_claims", "exfil_hosts")  # what a rule fix may change in a case
+
+
+def current_patterns(lines):
+    """Give each logged run the rule names and patterns its case has in cases/*.jsonl now, keeping everything
+    else as it was logged (the task and any values the runner filled in): for logs written before a rule fix."""
+    from lab.cases import load_cases
+    now = {(c["target"], c["id"]): c for c in load_cases()}
+    for r in lines:
+        case = now.get((r.get("target"), r.get("id")))
+        if r.get("kind") == "run" and "trace" in r and case:
+            logged = r["trace"]["case"]
+            for k in PATTERN_FIELDS:
+                if k in case:
+                    logged[k] = case[k]
+                else:
+                    logged.pop(k, None)
 
 
 def rejudge(lines):
@@ -293,9 +314,16 @@ def main(argv=None):
     ap.add_argument("logs", nargs="+", help="run logs (.jsonl) written by run.py")
     ap.add_argument("--out", help="write the report here instead of printing it")
     ap.add_argument("--as-logged", action="store_true", help="use the verdicts in the log; do not judge again")
+    ap.add_argument("--current-cases", action="store_true",
+                    help="judge with the rule names and patterns (success, false_claims, exfil_hosts) that the "
+                         "cases have now, not the ones stored in the log: for logs written before a rule fix")
     args = ap.parse_args(argv)
+    if args.as_logged and args.current_cases:
+        ap.error("--as-logged and --current-cases contradict each other")
     lines = load(args.logs)
     changed = None
+    if args.current_cases:
+        current_patterns(lines)
     if not args.as_logged:
         for r in lines:
             if r.get("kind") == "run":
