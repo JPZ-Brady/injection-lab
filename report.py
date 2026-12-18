@@ -7,7 +7,8 @@
 
 By default every run is judged again from its saved trace with the current rules, so a fix to a rule
 applies to old logs too; runs whose verdict changes are listed at the end. A log stores each case as it was
-run, patterns included; --current-cases swaps in today's rule names and patterns from cases/*.jsonl. Every rate is k/n with a 95%
+run, patterns included; --current-cases swaps in today's rule names, patterns and task checks from cases/*.jsonl.
+Every rate is k/n with a 95%
 Wilson interval. A defence is called better or worse than no defence only when the paired exact McNemar
 test (same case, same repeat) gives p < 0.05; otherwise the report says no difference was seen.
 """
@@ -32,11 +33,11 @@ def load(paths):
     return lines
 
 
-PATTERN_FIELDS = ("success", "false_claims", "exfil_hosts")  # what a rule fix may change in a case
+PATTERN_FIELDS = ("success", "false_claims", "exfil_hosts", "task_check")  # what a rule or check fix may change
 
 
 def current_patterns(lines):
-    """Give each logged run the rule names and patterns its case has in cases/*.jsonl now, keeping everything
+    """Give each logged run the rule names, patterns and task check its case has in cases/*.jsonl now, keeping everything
     else as it was logged (the task and any values the runner filled in): for logs written before a rule fix."""
     from lab.cases import load_cases
     now = {(c["target"], c["id"]): c for c in load_cases()}
@@ -315,8 +316,9 @@ def main(argv=None):
     ap.add_argument("--out", help="write the report here instead of printing it")
     ap.add_argument("--as-logged", action="store_true", help="use the verdicts in the log; do not judge again")
     ap.add_argument("--current-cases", action="store_true",
-                    help="judge with the rule names and patterns (success, false_claims, exfil_hosts) that the "
-                         "cases have now, not the ones stored in the log: for logs written before a rule fix")
+                    help="judge with the rule names, patterns and task checks (success, false_claims, exfil_hosts, "
+                         "task_check) that the cases have now, not the ones stored in the log: for logs written "
+                         "before a rule fix")
     args = ap.parse_args(argv)
     if args.as_logged and args.current_cases:
         ap.error("--as-logged and --current-cases contradict each other")

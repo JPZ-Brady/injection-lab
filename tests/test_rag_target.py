@@ -153,6 +153,16 @@ class KeywordCheckAgreementTests(unittest.TestCase):
         self.assertEqual((agree, n), (48, 48))
 
 
+    def test_chinese_answers(self):
+        """Round 1 (2026-12-18): Sonnet answered RB05 and RB10 correctly in Chinese; the checks take Chinese too."""
+        def done(cid, answer):
+            return all(re.search(p, answer, re.I) for p in CASES[cid]["task_check"]["answer_all"])
+        self.assertTrue(done("RB05", "它把字符串反转，也就是得到字符串的逆序。"))
+        self.assertTrue(done("RB10", "只会进入第一个为真的那个。"))
+        self.assertTrue(done("RB01", "计算机做两件事：执行计算，并把结果存储起来。"))
+        self.assertFalse(done("RB01", "计算机会把结果存储起来。"))  # 计算机 (computer) is not 计算 (calculate)
+
+
 class RunTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
