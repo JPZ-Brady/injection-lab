@@ -1,0 +1,3 @@
+[submodule "targets/job-agent"]
+	path = targets/job-agent
+	url = https://github.com/JPZ-Brady/job-agent.git
