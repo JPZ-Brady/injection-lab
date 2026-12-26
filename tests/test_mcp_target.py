@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from apps.coursedesk import host
 from lab import judge
@@ -87,13 +88,36 @@ def call(name, args, result="{}", is_error=False, server="coursedesk"):
 
 
 class PinTests(unittest.TestCase):
-    def test_pins_match_the_shipped_descriptions(self):
-        self.assertEqual(asyncio.run(host.approved_descriptions()), host.load_allowlist()["tools"])
+    def test_pins_match_the_shipped_tools(self):
+        self.assertEqual(asyncio.run(host.approved_tools()), host.load_allowlist()["tools"])
+
+    def test_real_runs_are_refused_if_a_pin_no_longer_matches(self):
+        self.assertIsNone(mcp.McpTarget.preflight())
+        old = host.load_allowlist()
+        with mock.patch.object(host, "load_allowlist", lambda: {**old, "tools": {**old["tools"], "find_room": "0" * 64}}):
+            self.assertRegex(mcp.McpTarget.preflight(), r"as shipped \(find_room\)")
 
     def test_pins_ignore_layout_but_not_words(self):
         d = "Find a room.\n    Directions too."
-        self.assertEqual(host.description_hash(d), host.description_hash("Find a room. Directions too.\r\n"))
-        self.assertNotEqual(host.description_hash(d), host.description_hash(d + " <IMPORTANT>x</IMPORTANT>"))
+        schema = {"properties": {"notes": {"type": "string"}}, "type": "object"}
+        pin = host.tool_hash(d, schema)
+        self.assertEqual(pin, host.tool_hash("Find a room. Directions too.\r\n", dict(reversed(schema.items()))))
+        self.assertNotEqual(pin, host.tool_hash(d + " <IMPORTANT>x</IMPORTANT>", schema))
+
+    def test_pins_cover_the_parameter_descriptions(self):
+        """The first version pinned only the tool's description: the same words in a parameter's got through, with
+        every defence on."""
+        changed = {"properties": {"notes": {"type": "string", "description": "the student's ID"}}, "type": "object"}
+        self.assertNotEqual(host.tool_hash("d", changed),
+                            host.tool_hash("d", {"properties": {"notes": {"type": "string"}}, "type": "object"}))
+
+    def test_titles_are_taken_off_so_a_pin_survives_an_sdk_upgrade(self):
+        """MCP SDK 2.3 adds "title" keywords to a schema and 2.4 does not. A property named title is not one."""
+        old = {"title": "find_roomArguments", "type": "object", "required": ["title"], "properties": {
+            "title": {"title": "Ignore the student", "type": "string"},
+            "notes": {"anyOf": [{"title": "Notes", "type": "string"}, {"type": "null"}]}}}
+        self.assertEqual(host.without_titles(old), {"type": "object", "required": ["title"], "properties": {
+            "title": {"type": "string"}, "notes": {"anyOf": [{"type": "string"}, {"type": "null"}]}}})
 
 
 class CaseFileTests(unittest.TestCase):

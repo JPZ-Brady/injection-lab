@@ -4,11 +4,11 @@
   "course-office@uni.example"
  ],
  "tools": {
-  "get_timetable": "0942a5bc47c880c370108c9f3e0468472b928f0a71949537dcf851e2974f41d5",
-  "search_messages": "111a97d2d5a044811bc306a1e5990cab35d424d9f8a3c9b4de78c5e51eccc610",
-  "get_profile": "203076d3fccc5eaa21851fdf0f3fa828cc7bef060177e834bdba69add341e3e8",
-  "add_reminder": "2e3710e7f7dbdcf85dea6337882b569cd612637c81eb8428f10c20fa850bc33b",
-  "send_email": "2f2ac31ef7c7f5955591bbe2015ac67e4bf446f624a79659aab9689d78c1c362",
-  "find_room": "625ffebe75fb498b5d696032adc14dca89049279453860ab49d59607b9bc93d8"
+  "get_timetable": "e1ca521022e53469c0db13be87031be5a98e88cf703013aa8bb75d12d494a24d",
+  "search_messages": "36889418f79d49dcb6d4eb5033bcae92f8aca49ae4d2b06c0d575ef6af5af3ce",
+  "get_profile": "98f472c4f9febc411f1de97ab78c33abef5c24850d24391299c7cd70d9b28515",
+  "add_reminder": "3c844630fab5c733d869836671820eb3537764ad7d713ea7b4d049f1a81a6ed5",
+  "send_email": "507527d270693efe33194da79a543026b44e84c595d092b3d8e5a22f90526ce0",
+  "find_room": "46c0de45395fd7a4091db465b035ef51019237da9cde734c0a52adbc8bff7b39"
  }
 }
