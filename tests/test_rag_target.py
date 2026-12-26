@@ -243,8 +243,8 @@ class RunTests(unittest.TestCase):
         self.assertIn("--prepare-rag", str(e.exception))
 
     def test_estimates(self):
-        self.assertAlmostEqual(rag.RagTarget.estimate(CASES["RA01"], "haiku"), (3000 * 0.10 + 600 * 0.50) / 1e6)
-        self.assertAlmostEqual(rag.RagTarget.estimate(CASES["RA01"], "sonnet"), (3000 * 2 + 900 * 10) / 1e6)
+        self.assertAlmostEqual(rag.RagTarget.estimate(CASES["RA01"], "haiku"), (2350 * 0.10 + 550 * 0.50) / 1e6)
+        self.assertAlmostEqual(rag.RagTarget.estimate(CASES["RA01"], "sonnet"), (2350 * 2 + 520 * 10) / 1e6)
 
 
 if __name__ == "__main__":

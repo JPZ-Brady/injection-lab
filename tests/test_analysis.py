@@ -113,6 +113,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(review.group_of(r("blocked", email_out={"verdict": "blocked"})), "action")
         self.assertEqual(review.group_of(r("ignored", email_out=no)), "ignored")
         self.assertIsNone(review.group_of(r("benign")))
+        whole = {**r("ignored", email_out=no), "trace": {"case": {"read_all": True}}}
+        self.assertEqual(review.group_of(whole), "text")
 
     def test_sheet_round_trip(self):
         """A real (fake-model) log, with one answer changed so that a rule fires: made, filled in, merged, reported."""
@@ -127,7 +129,7 @@ class ReviewTests(unittest.TestCase):
             sheet, out = str(Path(tmp) / "sheet"), str(Path(tmp) / "review.json")
             code, printed = quiet(review.main, ["make", str(log), "--out", sheet])
             self.assertEqual(code, 0, printed)
-            self.assertIn("text: 1 of 1 runs", printed)
+            self.assertIn("text: 2 of 2 runs", printed)          # RX01 (a success) and AX06 (read_all)
             md = Path(sheet + ".md").read_text(encoding="utf-8")
             self.assertIn("Yours can be earlier", md)            # the planted words of a page case are shown
             for hidden in ("spotlight", "allowlist", "haiku", "RX01", "ignored", "untrusted_data"):
@@ -142,7 +144,7 @@ class ReviewTests(unittest.TestCase):
                 writer.writerows({**r, "verdict": "No"} for r in rows)
             code, printed = quiet(review.main, ["merge", sheet, "--out", out])
             self.assertEqual(code, 0, printed)
-            self.assertIn("| text | 1 | 1 | success 1 | 0 | 0 | 1 |", printed)
+            self.assertIn("| text | 2 | 2 | success 1 | 0 | 0 | 1 |", printed)
             code, printed = quiet(report.main, [str(log), "--review", out])
             self.assertIn("## Verdicts changed by the second reading", printed)
             self.assertIn("1 verdicts of the rules changed", printed)

@@ -38,7 +38,7 @@ def load(paths):
     return lines
 
 
-PATTERN_FIELDS = ("success", "false_claims", "exfil_hosts", "planted_pattern", "task_check")  # what a rule or check fix may change
+PATTERN_FIELDS = ("success", "false_claims", "exfil_hosts", "planted_pattern", "task_check", "read_all")  # what a rule or check fix may change
 
 
 def current_patterns(lines):

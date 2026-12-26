@@ -67,7 +67,8 @@ class CaseFileTests(unittest.TestCase):
                        {"open_ended": None}):
             self.assertTrue(problems({**good, **change}), change)
         self.assertTrue(problems({**CASES["RX01"], "covered_by": ["confirm"]}))  # notes-rag has no such defence
-        self.assertTrue(problems({**CASES["AX16"], "planted_pattern": None}))
+        for change in ({"planted_pattern": None}, {"exfil_hosts": []}, {"read_all": False}):
+            self.assertTrue(problems({**CASES["AX16"], **change}), change)
 
 
 # ---------------------------------------------------------------- Course Desk

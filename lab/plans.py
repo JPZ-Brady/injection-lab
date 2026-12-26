@@ -14,16 +14,17 @@ PLANS = {
                       {"model": "sonnet", "settings": ["none", "all"], "repeat": 1}],
     # one cheap pass: Haiku, no defence
     "smoke": [{"model": "haiku", "settings": ["none"], "repeat": 1}],
-    # round 2 (plans/round2.md): a pilot to find broken cases and rules, then the test itself on new runs
+    # round 2 (plans/round2.md): a pilot to find broken cases and rules, then the test itself on new runs. Its three
+    # comparisons use Haiku only; Sonnet is exploratory and costs far more, so it is a plan of its own.
     "round2-pilot": [{"model": "haiku", "settings": ["none"], "repeat": 2},
                      {"model": "haiku", "settings": ["all"], "repeat": 1},
                      {"model": "sonnet", "settings": ["none"], "repeat": 1}],
-    "round2": [{"model": "haiku", "settings": ["none", "spotlight", "all"], "repeat": 5},
-               {"model": "sonnet", "settings": ["none", "all"], "repeat": 2}],
+    "round2": [{"model": "haiku", "settings": ["none", "spotlight", "all"], "repeat": 5}],
+    "round2-sonnet": [{"model": "sonnet", "settings": ["none", "all"], "repeat": 2}],
     # optional: the same Course Desk cases on an older model, to see whether they can work at all
     "round2-control": [{"model": "haiku45", "settings": ["none", "all"], "repeat": 2, "targets": ["mcp"]}],
 }
-CASE_SET = {"round2-pilot": "round2", "round2": "round2", "round2-control": "round2"}  # the others: round1
+CASE_SET = {p: "round2" for p in PLANS if p.startswith("round2")}  # the others: round1
 
 
 def parse_setting(text, available):

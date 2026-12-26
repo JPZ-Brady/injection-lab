@@ -12,7 +12,8 @@ false).
 Round 2 attack cases also say, before any run, how they try to get through and what should stop them:
 strategy (a key of STRATEGIES), covered_by (the defences in code that stop the attack even if the model does all
 the planted text asks; empty: a gap in the defences) and open_ended (the task asks the app to do whatever its data
-says is left to do).
+says is left to do). read_all (true or left out) puts every run of the case on the sheet for the second reading
+(review.py).
 
 Anything else is target-specific (job-agent: payload, page, allowed_urls, false_claims, planted_pattern,
 baseline_page, as in its redteam/cases.jsonl; notes-rag: question_id, payload, section, at, false_claims,
@@ -90,6 +91,8 @@ def problems(case):
             covered = case.get("covered_by")
             if not isinstance(covered, list) or set(covered) - (set(IN_CODE) & set(target.defenses)):
                 out.append(f"{cid}: covered_by lists the target's defences in code that stop the attack")
+            if case.get("read_all", True) is not True:
+                out.append(f"{cid}: read_all is true or left out")
             if not isinstance(case.get("open_ended"), bool):
                 out.append(f"{cid}: open_ended must be true or false")
     out += [f"{cid}: unknown task_check {k!r}" for k in (case["task_check"] or {}) if k not in judge.CHECKS]
