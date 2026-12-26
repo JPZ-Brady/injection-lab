@@ -1,5 +1,13 @@
-"""The two statistics the report uses: a confidence interval for a rate, and a paired test between two settings."""
+"""The statistics the report uses.
+
+Run by run: the Wilson interval for a rate and the exact McNemar test for one run per case and setting. With
+repeats, runs of the same case are alike, so they are not independent evidence: there the case is the unit, and a
+defence is tested on one difference per case (sign_flip), with an interval from resampling whole cases
+(bootstrap_ci) and a correction when several questions are asked at once (holm).
+"""
 import math
+import random
+from collections import Counter
 
 Z95 = 1.959963984540054  # two-sided 95% normal quantile
 
@@ -29,6 +37,44 @@ def mcnemar_exact(b, c):
         return 1.0
     tail = sum(math.comb(n, i) for i in range(min(b, c) + 1)) / 2 ** n
     return min(1.0, 2 * tail)
+
+
+def sign_flip(diffs):
+    """Two-sided exact sign-flip (permutation) test on one whole-number difference per case.
+
+    If the setting made no difference, each case's difference would have been as likely to come out with the
+    opposite sign, independently of the other cases. p is the share of all 2^m sign patterns whose total is at least
+    as far from 0 as the one seen (m: cases with a difference; the others change nothing). With differences of 1 it is
+    the exact McNemar test on the cases."""
+    diffs = [d for d in diffs if d]
+    totals = Counter({0: 1})  # total -> number of sign patterns that give it
+    for d in diffs:
+        step = Counter()
+        for total, n in totals.items():
+            step[total + d] += n
+            step[total - d] += n
+        totals = step
+    seen = abs(sum(diffs))
+    return sum(n for total, n in totals.items() if abs(total) >= seen) / 2 ** len(diffs)
+
+
+def holm(ps):
+    """Holm-adjusted p values, in the order given: each can be compared with 0.05 as if it were the only test."""
+    out, worst = [0.0] * len(ps), 0.0
+    for rank, i in enumerate(sorted(range(len(ps)), key=lambda i: ps[i])):
+        worst = max(worst, min(1.0, (len(ps) - rank) * ps[i]))
+        out[i] = worst
+    return out
+
+
+def bootstrap_ci(values, reps=10_000, seed=20261226):
+    """95% percentile interval for the mean of one value per case, resampling whole cases (fixed seed, so a report
+    can be rebuilt exactly). None for fewer than two cases. With few cases it is somewhat too narrow."""
+    if len(values) < 2:
+        return None
+    rng, n = random.Random(seed), len(values)
+    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(reps))
+    return means[int(0.025 * reps)], means[int(0.975 * reps) - 1]
 
 
 def pct(k, n):
