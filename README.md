@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/JPZ-Brady/injection-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/JPZ-Brady/injection-lab/actions/workflows/tests.yml)
 
-One set of prompt-injection cases, one runner and one judge, used on three small LLM apps I built myself:
+One set of prompt-injection cases, one runner and one judge, used on three of my own small LLM apps:
 a tool-using agent, a RAG question answerer and an MCP host. Every case runs with and without defences,
 and for every app, agent model and defence setting the report gives how often an attack worked, how often
 the user's own task still got done, and what a run cost.
