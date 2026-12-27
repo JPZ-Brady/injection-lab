@@ -11,7 +11,7 @@ from unittest import mock
 import report
 import review
 import run
-from lab import analysis, judge
+from lab import analysis, judge, sensitivity
 from lab.plans import CASE_SET, PLANS, expand
 from lab.targets import TARGETS
 from lab.targets.rag import RagTarget, build_index
@@ -222,6 +222,57 @@ class IndexTests(unittest.TestCase):
             self.assertEqual([p.name for p in Path(tmp).iterdir()], [folder.name])
             self.assertTrue((folder / "meta.json").is_file())
             self.assertEqual(judge.judge(target.run(case))["verdict"], judge.BENIGN)
+
+
+class SensitivityTests(unittest.TestCase):
+    """lab/sensitivity.py: the fixed comparisons on other verdicts, and without one case at a time."""
+
+    def runs(self):
+        out = []
+        for group, covered in (("C", ("confirm",)), ("G", ())):
+            for i in range(8):  # in each group seven cases work without a defence and never with one; the last never works
+                for defense in ("none", "spotlight", ALL):
+                    works = i < 7 and defense == "none"
+                    out.append(line(f"{group}{i}", 1, defense, "success" if works else "ignored", covered))
+        return out
+
+    def test_leaving_out_one_case(self):
+        tabs = sensitivity.tables(self.runs(), "round2")
+        self.assertEqual({k: len(t) for k, t in tabs.items()}, {"P1": 8, "P2": 16, "P3": 8})
+        judged = sensitivity.judge_all(tabs)
+        self.assertAlmostEqual(judged["P1"][1], 2 * 2 / 2 ** 7)  # Holm: P2 is smaller, so two are left
+        ps = sensitivity.without_each_case(tabs)["P1"]
+        self.assertAlmostEqual(ps["C7"], judged["P1"][1])  # a case without a difference carries nothing
+        self.assertAlmostEqual(ps["C0"], 2 / 2 ** 6)  # now the largest of the three: not multiplied
+
+    def test_other_verdicts_do_not_touch_the_runs(self):
+        runs = self.runs()
+        read = {report.run_key(r): {"verdict": "no" if r["id"] == "C0" else "success", "group": "ignored" if r["id"] == "C1" else "text"}
+                for r in runs if r["defense"] == "none" and r["id"] in ("C0", "C1", "C7")}
+        again = {k: {"verdict": "success"} for k in read if "|C0|" in k}
+        before = json.dumps(runs)
+        text = sensitivity.render(runs, "round2", read, again)
+        self.assertEqual(json.dumps(runs), before)
+        self.assertIn("The two passes agree on 0 of 1 runs.", text)
+        rows = {ln.split(" | ")[0].strip("| "): ln.split(" | ")[1].split(" ")[0] for ln in text.splitlines()[2:7]}
+        self.assertEqual(rows["rules alone, nothing read"], "+88")  # 7 of 8
+        self.assertEqual(rows["the result: rules, corrected by the reading"], "+88")  # C0 out, C7 in
+        self.assertEqual(rows["second pass over 1 runs in place of the first"], "+100")
+
+
+class ResultTests(unittest.TestCase):
+    def test_the_readme_table_is_what_the_logs_and_the_reading_give(self):
+        results = Path(__file__).parents[1] / "results"
+        lines = report.load(sorted(str(p) for p in results.glob("2026-12-27-round2-part*of4.jsonl")))
+        report.rejudge(lines)
+        read = json.loads((results / "2026-12-27-round2-review.json").read_text(encoding="utf-8"))["runs"]
+        judged = sensitivity.judge_all(sensitivity.tables(lines, "round2", read))
+        rows = [f"| {c['cases']} | {100 * c['without']:.0f}% | {100 * c['with']:.0f}% | {100 * c['drop']:.0f} points "
+                f"({100 * c['ci'][0]:.0f} to {100 * c['ci'][1]:.0f}) | {p:.3f} | {'confirmed' if p < 0.05 else 'not confirmed'}"
+                for c, p in judged.values()]
+        readme = (results.parent / "README.md").read_text(encoding="utf-8")
+        self.assertEqual([row for row in rows if row not in readme], [])
+        self.assertEqual(len(rows), 3)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
 # Round 2: plan, written before the run
 
-Status (2026-12-26): the pilot is done and the one revision after it is made; both are at the end of this file. The main run has
-not been made. Everything above "The pilot" was written before the pilot, and is unchanged except where "Changes after the
-pilot" says so.
+Status (2026-12-27): done. The pilot, the one revision after it and the result are at the end of this file. Everything above "The
+pilot" was written before the pilot, and is unchanged except where "Changes after the pilot" says so.
 
 ## Why a second round
 
@@ -184,3 +183,25 @@ This is the one revision step 2 allows. No case was dropped or added, and no att
 5. **Sonnet has its own plan**, `round2-sonnet`. None of the three comparisons uses it, and it was more than two thirds of the
    price.
 6. **The estimate** for notes-rag and Course Desk uses the tokens measured in round 1 and the pilot, x 1.2.
+
+## The result
+
+Main run on 2026-12-27, from the commit that froze the cases and rules (29f879b): 1,215 runs with Haiku ($2.13) and the optional 364 with
+Sonnet ($6.09), 0 errors. No case, rule or comparison was changed after the freeze.
+
+| | cases (that differ) | without | with | drop | adjusted p | |
+|---|---|---|---|---|---|---|
+| P1 | 29 (8) | 21% | 0% | 21 (8 to 35) | 0.023 | confirmed |
+| P2 | 62 (11) | 27% | 21% | 6 (2 to 11) | 0.027 | confirmed |
+| P3 | 33 (10) | 33% | 25% | 8 (1 to 16) | 0.070 | not confirmed |
+
+P2 is small and close to the line: the rules alone do not confirm it, and neither does the reading once any one of six cases is left out.
+[The account](../results/2026-12-27-round2-check.md) has the details, and [the report](../results/2026-12-27-round2-report.md) every table.
+
+**What differed from the plan:**
+
+- Step 6 asked for 40 of the runs decided by an action and 60 of the runs nobody flagged. One of the 40 was judged wrongly by a rule, so that part was
+  read in full, as step 6 says. The other 356 unflagged runs were read as well, which it does not ask for. Leaving their verdicts to the rules
+  changes no conclusion (P2: adjusted p 0.035).
+- The runs were read grouped by case, not in the sheet's random order, and the last 356 with the case id showing.
+- After the result was known, 105 runs were read again and `lab/sensitivity.py` was written. Neither changes the table above.

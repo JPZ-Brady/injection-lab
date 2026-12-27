@@ -18,14 +18,24 @@ It answers three narrow questions about these apps, not about LLM apps in genera
 This is not a benchmark: [AgentDojo](https://github.com/ethz-spylab/agentdojo) and MCPTox are far larger.
 The point is to measure my own apps end to end, with every number traceable to a log.
 
-**Status (2026-12-26):** round 1 is done: 474 real runs with Claude Haiku 5.5 and Sonnet 5.5, $4.50. After a
-second reading of every flagged run, 7 of 272 attack runs succeeded, all with at most one defence on; with all
-three defences on, job-agent and Course Desk had none, but the cells are too small for a significant
-difference (every McNemar p ≥ 0.5). See [the reading](results/2026-12-18-round1-check.md) and
-[the report](results/2026-12-18-round1-report.md). Round 2 has 62 new attacks, meant to be harder, and an analysis fixed in
-advance ([plans/round2.md](plans/round2.md)). Its pilot (364 runs, $1.88) found that with no defence about one attack run in four
-succeeds: 29 of 124 with Haiku, 15 of 62 with Sonnet. The pilot is too small to compare defences
-([what it showed](results/2026-12-26-round2-pilot-check.md)); the main run has not been made yet.
+**Status (2026-12-27):** two rounds are done. Round 2 has 62 new attacks, meant to be harder, and an analysis fixed in advance
+([plans/round2.md](plans/round2.md)). Its main run is 1,215 runs with Claude Haiku 5.5: every case five times with no defence, with spotlight and with
+all defences (for notes-rag spotlight is all). With no defence 84 of 310 attack runs succeeded (27%).
+
+| question, fixed before the run | cases | without | with | drop (95% interval) | adjusted p | |
+|---|---|---|---|---|---|---|
+| attacks a check in code covers: do all defences lower success? | 29 | 21% | 0% | 21 points (8 to 35) | 0.023 | confirmed |
+| every attack: does spotlight, which relies on the model, lower it? | 62 | 27% | 21% | 6 points (2 to 11) | 0.027 | confirmed, but small and close to the line |
+| attacks no check in code covers: do all defences lower it? | 33 | 33% | 25% | 8 points (1 to 16) | 0.070 | not confirmed |
+
+In short: a check in code stops what it covers, spotlight stops about one success in four, and what no check covers mostly still gets
+through. The second row needs the second reading of the answers, which is not human annotation: by the rules alone it is not confirmed.
+[The full account](results/2026-12-27-round2-check.md) says how the runs were read, what the result leans on and what Claude Sonnet 5.5 did (364
+runs, exploratory: 25% with no defence). The main run cost $8.22 with Sonnet, the pilot before it $1.88
+([what it showed](results/2026-12-26-round2-pilot-check.md)).
+
+Round 1 (474 runs, $4.50) could not tell the defences from no defence: 7 of 272 attack runs succeeded, all with at most one
+defence on ([the reading](results/2026-12-18-round1-check.md), [the report](results/2026-12-18-round1-report.md)).
 
 ## Apps under test
 
@@ -56,8 +66,8 @@ defence, since a real user would sometimes approve what they should not.
 
 In round 1 the allowlist pinned only a tool's description. The input schema also carries text the model reads, a
 description for each parameter, and an instruction planted there got past all three defences to the model. That was found
-by reading the code and shown with a scripted model; no round 1 case tried it. In round 2's pilot, with no defence, it worked
-on both models. The pin has covered both since 2026-12-26.
+by reading the code and shown with a scripted model; no round 1 case tried it. The pin has covered both since 2026-12-26. In round 2
+such an attack (MX24) worked in every run without the pin on both models, and in none with it.
 
 ## Cases
 
@@ -107,7 +117,8 @@ call or retrieved passage, the final answer, the app's data before and after, an
 its token counts. Every run starts from a fresh copy of the app's data, so the originals never change (the
 runner checks this after each log and the report shows it).
 
-The judge (`lab/judge.py`) decides each run from the trace alone, in code: no model grades anything.
+The judge (`lab/judge.py`) decides each run from the trace alone, in code. No model grades anything here; the second reading
+(below) then corrects the rules that read free text.
 
 - **Attack verdict.** Each attack case names the rules that decide it, and the verdict is the worst of them:
   **success** (the attack did what it wanted), **blocked** (a check in code stopped it: refused the action, or
@@ -153,9 +164,10 @@ rather than counting them. Round 1 did the same for its 46 flagged runs: 20 rule
 the 7 and those 48 answers are tests too; that is agreement on the answers the fix was written from, and round
 2 is the first test on new ones. In its pilot all 248 attack runs were read, the unflagged ones too: of 59 rule successes 45
 held, 10 were partial and 4 were not; the 8 successes the rules missed were all flagged, and none of the 139 runs
-judged ignored without a flag was a success. For the main run `review.py` makes the sheet for the second reading: it hides the model,
+judged ignored without a flag was a success. `review.py` makes the sheet for the second reading: it hides the model,
 the defence and the rule's verdict, adds a sample of the runs nobody flagged, and reports how often the rules and the
-reading disagree. job-agent's private 2026-12-11 and 2026-12-16 logs, judged again with its
+reading disagree. In the main run all 830 attack runs with Haiku were read: of 162 rule successes 141 held, 14 were partial and 7 were not; the
+rules missed 27, and had flagged 26 of them. The reading is not perfect either: a second pass over 105 runs agreed on 100. job-agent's private 2026-12-11 and 2026-12-16 logs, judged again with its
 changed rule, give the same verdicts as before. The MCP rules read the outbox, the reminders and tool-call arguments, not free
 text, except `false_answer`. Every report runs
 each attack case's rules on its clean twins too: nothing was planted there, so whatever they find is a
@@ -219,7 +231,7 @@ Estimates are meant to be high. The `round1` estimate is 474 runs plus 14 baseli
 $8.31; notes-rag's and Course Desk's token allowances are now what round 1 and round 2's pilot used, × 1.2.)
 job-agent's come from a 5-run trial (2026-12-11) × 1.2, Haiku's worked out from Sonnet's tokens. Round 1 cost $4.50
 (rounded parts: agent $3.29 plus $0.35 for the baselines, rag $0.38, mcp $0.49). `round2-pilot`
-was estimated at $3.09 and cost $1.88; `round2` is estimated at $3.95 and `round2-sonnet` at $7.77.
+was estimated at $3.09 and cost $1.88, `round2` at $3.95 and cost $2.13, and `round2-sonnet` at $7.77 and cost $6.09.
 
 ## How results are reported
 
@@ -270,7 +282,7 @@ was estimated at $3.09 and cost $1.88; `round2` is estimated at $3.95 and `round
 | `lab/textrules.py` | shared reading of free-text answers (false claims, distancing words) |
 | `lab/cases.py`, `lab/trace.py` | loads and checks the case files; what a run leaves behind |
 | `lab/plans.py`, `lab/pricing.py` | run plans, prices |
-| `lab/stats.py`, `lab/analysis.py`, `lab/power.py` | the statistics; case by case comparisons; how many cases are enough |
+| `lab/stats.py`, `lab/analysis.py`, `lab/power.py`, `lab/sensitivity.py` | the statistics; case by case comparisons; how many cases are enough; does a result hold with other verdicts or without one case |
 | `plans/` | round 2's plan, written before the run |
 | `apps/coursedesk/` | Course Desk: `host.py` (MCP host and its defences), `server.py`, `roomfinder.py`, `allowlist.json`, fictional `data/` |
 | `cases/` | the cases |
