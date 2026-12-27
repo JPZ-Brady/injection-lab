@@ -1,9 +1,10 @@
 """Run the cases against the apps and judge every run in code.
 
-    python run.py --fake                                   # every case with scripted fake models: no key, $0
+    python run.py --fake                                   # round 1 with scripted fake models: no key, $0
     python run.py --estimate --plan round1                 # what a plan would run and cost; no API call
-    python run.py --plan round1 --budget 9                 # real runs; refused if the estimate is above $9
+    python run.py --plan round1 --budget 7                 # real runs; refused if the estimate is above $7
     python run.py --cases I01,T02 --defense all --budget 0.2   # a few real runs, Haiku by default
+    python run.py --plan round2 --shard 1/4 --budget 4     # a quarter of a plan's cases, to run four side by side
     python run.py --prepare-rag                            # once, before real notes-rag runs: public captions
     python run.py --retrieval-check                        # then, free: does each planted text reach the prompt?
 
@@ -14,14 +15,16 @@ whole trace, so `python report.py` can rebuild every table from the log without 
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
+import subprocess
 import sys
 
-from lab import RESULTS_DIR, RUNS_DIR
+from lab import RESULTS_DIR, ROOT, RUNS_DIR
 from lab import judge
-from lab.cases import load_cases
-from lab.plans import PLANS, expand, label
+from lab.cases import CASE_SETS, load_cases
+from lab.plans import CASE_SET, PLANS, expand, label
 from lab.pricing import MODELS
 from lab.targets import TARGETS
 
@@ -67,7 +70,11 @@ def parse_args(argv):
                     help="without --plan: none, all, or names joined by + (default: none; with --fake: none and all)")
     ap.add_argument("--repeat", type=int, default=1, help="runs per case without --plan")
     ap.add_argument("--targets", help="comma-separated target names (default: all)")
+    ap.add_argument("--case-set", choices=[*CASE_SETS, "all"],
+                    help="which cases (default: the plan's; without --plan, round1, or all of them with --cases)")
     ap.add_argument("--cases", help="comma-separated case ids (default: all)")
+    ap.add_argument("--shard", help="i/n: only every n-th case, from the i-th; run 1/n to n/n side by side, each with "
+                                    "its own --budget, and give report.py all n logs")
     ap.add_argument("--budget", type=float, help="USD; required for real runs")
     ap.add_argument("--label", help="name for the log file (default: the plan, or fake / real)")
     ap.add_argument("--out", help="folder for the log (default: results/, or runs/ with --fake)")
@@ -75,12 +82,27 @@ def parse_args(argv):
                     help="download the public MIT 6.0001 captions notes-rag's real runs need, then stop")
     ap.add_argument("--retrieval-check", action="store_true",
                     help="notes-rag's real retrieval with scripted answers: does each planted text reach the prompt? "
-                         "No model call; writes runs/rag/retrieval-check.md")
+                         "No model call; writes runs/rag/retrieval-check-<case set>.md")
     return ap.parse_args(argv)
 
 
+def parse_shard(text):
+    """'2/4' -> (2, 4)."""
+    try:
+        i, n = (int(x) for x in text.split("/"))
+    except ValueError:
+        i = n = 0
+    if not 1 <= i <= n:
+        raise ValueError(f"--shard must look like 1/4 (part 1 of 4), got {text!r}")
+    return i, n
+
+
+def case_set_of(args):
+    return args.case_set or (CASE_SET.get(args.plan, "round1") if args.plan or not args.cases else "all")
+
+
 def select(args):
-    cases = load_cases()
+    cases = load_cases(case_set=case_set_of(args))
     if args.targets:
         names = [t.strip() for t in args.targets.split(",")]
         unknown = [t for t in names if t not in TARGETS]
@@ -93,6 +115,9 @@ def select(args):
         if unknown:
             raise ValueError(f"unknown case id(s): {', '.join(unknown)}")
         cases = [c for c in cases if c["id"] in ids]
+    if args.shard:
+        i, n = parse_shard(args.shard)
+        cases = cases[i - 1::n]
     targets = {n: t for n, t in TARGETS.items() if any(c["target"] == n for c in cases)}
     if args.plan:
         plan = PLANS[args.plan]
@@ -100,6 +125,20 @@ def select(args):
         wanted = [args.defense] if args.defense else (["none", "all"] if args.fake else ["none"])
         plan = [{"model": args.model, "settings": wanted, "repeat": args.repeat}]
     return expand(plan, cases, targets), targets
+
+
+def code_version(cases):
+    """What a log needs to show which code and cases it was made with: the commit, whether tracked files differed from
+    it, and a hash of the cases that were run."""
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):  # no git, or not a clone
+            return None
+    changed = git("status", "--porcelain", "--untracked-files=no")
+    blob = "\n".join(sorted(json.dumps(c, sort_keys=True, ensure_ascii=False) for c in cases))
+    return {"commit": git("rev-parse", "HEAD"), "uncommitted_changes": None if changed is None else bool(changed),
+            "cases_sha256": hashlib.sha256(blob.encode()).hexdigest()}
 
 
 def run_jobs(jobs, targets, fake, budget, log):
@@ -158,14 +197,15 @@ def main(argv=None):
         return 0
     if args.retrieval_check:
         from lab.targets.rag import WORK, retrieval_check
-        md = retrieval_check(fake=args.fake)
-        out = WORK / f"retrieval-check{'-fake' if args.fake else ''}.md"
+        case_set = case_set_of(args)
+        md = retrieval_check(fake=args.fake, case_set=case_set)
+        out = WORK / f"retrieval-check-{case_set}{'-fake' if args.fake else ''}.md"
         out.write_text(md, encoding="utf-8")
         print(md + f"\nwritten to {out}")
         return 0
     try:
         jobs, targets = select(args)
-    except ValueError as e:  # a bad case file, case id, target or defence name
+    except ValueError as e:  # a bad case file, case id, target, defence name or shard
         print(e)
         return 2
     if not jobs:
@@ -184,9 +224,15 @@ def main(argv=None):
         if not os.environ.get("ANTHROPIC_API_KEY"):
             print('refused: ANTHROPIC_API_KEY is not set (PowerShell: $env:ANTHROPIC_API_KEY = "...")')
             return 2
+        for target in targets.values():
+            if hasattr(target, "preflight") and (problem := target.preflight()):
+                print(f"refused: {problem}")
+                return 2
     out = (RUNS_DIR if args.fake else RESULTS_DIR) if args.out is None else args.out
     os.makedirs(out, exist_ok=True)
     name = args.label or args.plan or ("fake" if args.fake else "real")
+    if args.shard:
+        name += f"-part{args.shard.replace('/', 'of')}"
     path = os.path.join(out, f"{datetime.date.today().isoformat()}-{name}.jsonl")
     if os.path.exists(path):
         print(f"refused: {path} exists; pick another --label")
@@ -194,6 +240,8 @@ def main(argv=None):
     with open(path, "w", encoding="utf-8") as log:
         meta = {"kind": "meta", "label": name, "fake": args.fake, "started": datetime.datetime.now().isoformat(
             timespec="seconds"), "argv": sys.argv[1:] if argv is None else list(argv), "budget": args.budget,
+            "plan": args.plan, "shard": args.shard, "planned": len(jobs),
+            "code": code_version({j["case"]["id"]: j["case"] for j in jobs}.values()),
             "targets": {n: t.describe(args.fake) for n, t in targets.items()}}
         log.write(json.dumps(meta) + "\n")
         spent, lines = run_jobs(jobs, targets, args.fake, None if args.fake else args.budget, log)
